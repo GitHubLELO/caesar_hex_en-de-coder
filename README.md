@@ -17,7 +17,8 @@ A lightweight, single-file web tool for encoding and decoding text using a two-s
 
 ## Usage
 1. Download or clone the repository.
-2. Open `index.html` (or `caesar_hex_encoder.html`) in any web browser.
+2. Open the `caesar_hex_encoder.html` in any web browser.
+3. And et voilar, it works
 
 ## License
 This project is licensed under the [MIT License](LICENSE).
