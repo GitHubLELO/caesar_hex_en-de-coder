@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Caesar + Hex Encoder</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg0:       #080b14;
+      --bg1:       #0d1120;
+      --glass:     rgba(255,255,255,0.035);
+      --glass-hover: rgba(255,255,255,0.06);
+      --border:    rgba(255,255,255,0.07);
+      --border-glow: rgba(120,180,255,0.35);
+      --accent:    #6eb4ff;
+      --accent2:   #a78bfa;
+      --accent3:   #34d399;
+      --glow-a:    rgba(110,180,255,0.18);
+      --glow-b:    rgba(167,139,250,0.18);
+      --text:      #cdd8f0;
+      --text-dim:  #4a5568;
+      --text-muted:#8899bb;
+      --font:      'Sora', sans-serif;
+      --mono:      'JetBrains Mono', monospace;
+      --radius:    14px;
+      --radius-sm: 8px;
+      --trans:     0.22s cubic-bezier(.4,0,.2,1);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg0);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 48px 16px 80px;
+      overflow-x: hidden;
+    }
+
+    /* ── Background mesh ── */
+    .bg-mesh {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.28;
+      animation: drift 14s ease-in-out infinite alternate;
+    }
+    .orb-1 { width:520px; height:520px; background: radial-gradient(circle, #3b6fd4 0%, transparent 70%); top:-180px; left:-100px; animation-delay: 0s; }
+    .orb-2 { width:400px; height:400px; background: radial-gradient(circle, #7c3aed 0%, transparent 70%); top:40%; right:-120px; animation-delay: -5s; }
+    .orb-3 { width:360px; height:360px; background: radial-gradient(circle, #0ea5e9 0%, transparent 70%); bottom:-100px; left:30%; animation-delay: -9s; }
+    @keyframes drift {
+      0%   { transform: translate(0,0) scale(1); }
+      100% { transform: translate(30px,40px) scale(1.08); }
+    }
+
+    /* Cursor spotlight */
+    .spotlight {
+      position: fixed;
+      width: 420px;
+      height: 420px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(110,180,255,0.07) 0%, transparent 65%);
+      pointer-events: none;
+      z-index: 1;
+      transform: translate(-50%,-50%);
+      transition: opacity 0.3s;
+    }
+
+    /* ── Container ── */
+    .container {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 660px;
+    }
+
+    /* ── Header ── */
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+      animation: slideDown 0.6s cubic-bezier(.4,0,.2,1) both;
+    }
+    @keyframes slideDown {
+      from { opacity:0; transform:translateY(-18px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .header-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(110,180,255,0.08);
+      border: 1px solid rgba(110,180,255,0.2);
+      padding: 4px 14px;
+      border-radius: 100px;
+      margin-bottom: 18px;
+    }
+    .dot { width:6px; height:6px; background:var(--accent); border-radius:50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.75)} }
+    .header h1 {
+      font-size: clamp(22px,5vw,34px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #e8f0ff 0%, var(--accent) 50%, var(--accent2) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.1;
+      margin-bottom: 10px;
+    }
+    .header p { font-size: 14px; color: var(--text-muted); font-weight: 300; }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 5px;
+      margin-bottom: 22px;
+      backdrop-filter: blur(12px);
+      animation: slideDown 0.6s 0.1s cubic-bezier(.4,0,.2,1) both;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 11px 0;
+      border: none;
+      background: transparent;
+      border-radius: calc(var(--radius) - 3px);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all var(--trans);
+      letter-spacing: 0.01em;
+      position: relative;
+      overflow: hidden;
+    }
+    .tab-btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      opacity: 0;
+      transition: opacity var(--trans);
+      border-radius: inherit;
+    }
+    .tab-btn span { position: relative; z-index: 1; }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: #fff; }
+    .tab-btn.active::after { opacity: 1; }
+
+    /* ── Panel ── */
+    .panel { display: none; }
+    .panel.active { display: flex; flex-direction: column; gap: 14px; animation: panelIn 0.3s ease both; }
+    @keyframes panelIn {
+      from { opacity:0; transform:translateY(8px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+
+    /* ── Glass Card ── */
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      backdrop-filter: blur(16px);
+      transition: border-color var(--trans), box-shadow var(--trans), background var(--trans);
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.12) 40%, rgba(255,255,255,0.12) 60%, transparent 100%);
+    }
+    .card:hover {
+      border-color: rgba(110,180,255,0.25);
+      background: var(--glass-hover);
+      box-shadow: 0 0 0 1px rgba(110,180,255,0.06), 0 8px 32px rgba(0,0,0,0.3), inset 0 0 60px rgba(110,180,255,0.02);
+    }
+
+    .card-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-label-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+    }
+
+    /* ── Textarea ── */
+    textarea {
+      width: 100%;
+      background: rgba(0,0,0,0.25);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13.5px;
+      line-height: 1.7;
+      padding: 13px 15px;
+      border-radius: var(--radius-sm);
+      resize: vertical;
+      min-height: 90px;
+      outline: none;
+      transition: border-color var(--trans), box-shadow var(--trans), background var(--trans);
+    }
+    textarea:hover { border-color: rgba(255,255,255,0.13); background: rgba(0,0,0,0.32); }
+    textarea:focus {
+      border-color: rgba(110,180,255,0.5);
+      background: rgba(0,0,0,0.35);
+      box-shadow: 0 0 0 3px rgba(110,180,255,0.1), 0 0 20px rgba(110,180,255,0.06);
+    }
+    textarea::placeholder { color: var(--text-dim); }
+
+    /* ── Shift slider ── */
+    .shift-wrap { display: flex; align-items: center; gap: 16px; }
+    input[type=range] {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.08);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      box-shadow: 0 0 10px rgba(110,180,255,0.5);
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    input[type=range]:hover::-webkit-slider-thumb {
+      transform: scale(1.2);
+      box-shadow: 0 0 18px rgba(110,180,255,0.75);
+    }
+    input[type=range]::-moz-range-thumb {
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      cursor: pointer;
+    }
+    .shift-badge {
+      min-width: 48px;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--accent);
+      background: rgba(110,180,255,0.1);
+      border: 1px solid rgba(110,180,255,0.2);
+      padding: 4px 10px;
+      border-radius: 100px;
+      transition: all var(--trans);
+    }
+
+    /* ── Steps grid ── */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .step-card {
+      background: rgba(0,0,0,0.2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      transition: border-color var(--trans), box-shadow var(--trans), background var(--trans);
+    }
+    .step-card:hover {
+      border-color: rgba(167,139,250,0.3);
+      background: rgba(167,139,250,0.04);
+      box-shadow: 0 0 20px rgba(167,139,250,0.08);
+    }
+    .step-tag {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .step-tag.caesar { color: var(--accent); }
+    .step-tag.hex    { color: var(--accent2); }
+    .step-val {
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      word-break: break-all;
+      color: var(--text);
+      min-height: 18px;
+    }
+    .step-val.empty { color: var(--text-dim); }
+
+    /* ── Output box ── */
+    .output-box {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.7;
+      word-break: break-all;
+      color: var(--text-muted);
+      min-height: 56px;
+      transition: all var(--trans);
+      user-select: all;
+    }
+    .output-box.has-value {
+      color: var(--text);
+      border-color: rgba(52,211,153,0.3);
+      box-shadow: 0 0 24px rgba(52,211,153,0.07), inset 0 0 40px rgba(52,211,153,0.02);
+    }
+    .output-box.has-value:hover {
+      border-color: rgba(52,211,153,0.5);
+      box-shadow: 0 0 32px rgba(52,211,153,0.14);
+    }
+    .output-box.decode.has-value {
+      border-color: rgba(110,180,255,0.3);
+      box-shadow: 0 0 24px rgba(110,180,255,0.07);
+    }
+    .output-box.decode.has-value:hover {
+      border-color: rgba(110,180,255,0.5);
+      box-shadow: 0 0 32px rgba(110,180,255,0.14);
+    }
+
+    /* ── Buttons ── */
+    .btn-row { display: flex; gap: 10px; margin-top: 14px; }
+    .btn {
+      padding: 10px 20px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--trans);
+      position: relative;
+      overflow: hidden;
+      border: none;
+      letter-spacing: 0.01em;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(110,180,255,0.2);
+    }
+    .btn-primary:hover {
+      box-shadow: 0 6px 24px rgba(110,180,255,0.45), 0 0 0 1px rgba(255,255,255,0.1);
+      transform: translateY(-1px);
+    }
+    .btn-primary:active { transform: translateY(0) scale(0.97); }
+    .btn-ghost {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .btn-ghost:hover {
+      border-color: rgba(255,255,255,0.15);
+      color: var(--text);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+      transform: translateY(-1px);
+    }
+    .btn-success {
+      background: linear-gradient(135deg, #059669, var(--accent3)) !important;
+      box-shadow: 0 4px 14px rgba(52,211,153,0.35) !important;
+    }
+
+    /* Ripple */
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.22);
+      transform: scale(0);
+      animation: rippleAnim 0.55s linear;
+      pointer-events: none;
+    }
+    @keyframes rippleAnim { to { transform: scale(4); opacity: 0; } }
+
+    /* ── Footer ── */
+    .footer {
+      text-align: center;
+      margin-top: 36px;
+      font-size: 12px;
+      color: var(--text-dim);
+      animation: slideDown 0.6s 0.3s both;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-mesh">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div class="spotlight" id="spotlight"></div>
+
+  <div class="container">
+
+    <div class="header">
+      <div class="header-tag"><div class="dot"></div> Cipher Tool</div>
+      <h1>Caesar + Hex Encoder</h1>
+      <p>Encode and decode secret messages with style</p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('encode')"><span>⬆&nbsp; Encode</span></button>
+      <button class="tab-btn"        onclick="switchTab('decode')"><span>⬇&nbsp; Decode</span></button>
+    </div>
+
+    <!-- ENCODE -->
+    <div class="panel active" id="panel-encode">
+      <div class="card">
+        <div class="card-label"><div class="card-label-dot"></div>Your message</div>
+        <textarea id="msg" placeholder="Type your secret message…"></textarea>
+      </div>
+
+      <div class="card">
+        <div class="card-label"><div class="card-label-dot"></div>Caesar shift</div>
+        <div class="shift-wrap">
+          <input type="range" min="1" max="25" value="7" id="shift" step="1">
+          <div class="shift-badge" id="shift-out">+7</div>
+        </div>
+      </div>
+
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-tag caesar">Step 1 — Caesar</div>
+          <div class="step-val empty" id="s1">—</div>
+        </div>
+        <div class="step-card">
+          <div class="step-tag hex">Step 2 — Hex</div>
+          <div class="step-val empty" id="s2">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label"><div class="card-label-dot"></div>Encoded output</div>
+        <div class="output-box" id="out">—</div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="copy-btn" onclick="copyOut(event)">Copy output</button>
+          <button class="btn btn-ghost" onclick="clearEncode()">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DECODE -->
+    <div class="panel" id="panel-decode">
+      <div class="card">
+        <div class="card-label"><div class="card-label-dot"></div>Hex input</div>
+        <textarea id="dec-in" placeholder="Paste hex-encoded string here…"></textarea>
+      </div>
+
+      <div class="card">
+        <div class="card-label"><div class="card-label-dot"></div>Shift used during encoding</div>
+        <div class="shift-wrap">
+          <input type="range" min="1" max="25" value="7" id="dec-shift" step="1">
+          <div class="shift-badge" id="dec-shift-out">+7</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label"><div class="card-label-dot"></div>Decoded message</div>
+        <div class="output-box decode" id="dec-out">—</div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="copy-dec-btn" onclick="copyDec(event)">Copy result</button>
+          <button class="btn btn-ghost" onclick="clearDecode()">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">Caesar cipher + Hex encoding &nbsp;·&nbsp; Shift range 1–25</div>
+  </div>
+
+  <script>
+    // Cursor spotlight
+    const spotlight = document.getElementById('spotlight');
+    document.addEventListener('mousemove', e => {
+      spotlight.style.left = e.clientX + 'px';
+      spotlight.style.top  = e.clientY + 'px';
+    });
+
+    function caesar(text, shift) {
+      return text.split('').map(c => {
+        if (c >= 'a' && c <= 'z') return String.fromCharCode(((c.charCodeAt(0)-97+shift)%26)+97);
+        if (c >= 'A' && c <= 'Z') return String.fromCharCode(((c.charCodeAt(0)-65+shift)%26)+65);
+        return c;
+      }).join('');
+    }
+    function toHex(str) {
+      return str.split('').map(c => c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+    }
+    function fromHex(hex) {
+      hex = hex.replace(/\s+/g,'');
+      let out = '';
+      for (let i=0; i<hex.length-1; i+=2)
+        out += String.fromCharCode(parseInt(hex.substr(i,2),16));
+      return out;
+    }
+
+    function update() {
+      const msg   = document.getElementById('msg').value;
+      const shift = parseInt(document.getElementById('shift').value);
+      document.getElementById('shift-out').textContent = '+'+shift;
+      const s1=document.getElementById('s1'), s2=document.getElementById('s2'), out=document.getElementById('out');
+      if (!msg) {
+        s1.textContent='—'; s1.className='step-val empty';
+        s2.textContent='—'; s2.className='step-val empty';
+        out.textContent='—'; out.className='output-box'; return;
+      }
+      const stepped=caesar(msg,shift), hexed=toHex(stepped);
+      s1.textContent=stepped; s1.className='step-val';
+      s2.textContent=hexed;   s2.className='step-val';
+      out.textContent=hexed;  out.className='output-box has-value';
+    }
+
+    function updateDec() {
+      const hex=document.getElementById('dec-in').value.trim();
+      const shift=parseInt(document.getElementById('dec-shift').value);
+      document.getElementById('dec-shift-out').textContent='+'+shift;
+      const out=document.getElementById('dec-out');
+      if (!hex) { out.textContent='—'; out.className='output-box decode'; return; }
+      try {
+        const decoded=caesar(fromHex(hex),26-shift);
+        out.textContent=decoded||'—';
+        out.className=decoded?'output-box decode has-value':'output-box decode';
+      } catch(e) { out.textContent='Invalid hex input'; out.className='output-box decode'; }
+    }
+
+    function ripple(btn,e) {
+      const r=document.createElement('span'), bw=btn.getBoundingClientRect();
+      const size=Math.max(bw.width,bw.height);
+      r.className='ripple';
+      r.style.cssText=`width:${size}px;height:${size}px;left:${e.clientX-bw.left-size/2}px;top:${e.clientY-bw.top-size/2}px`;
+      btn.appendChild(r);
+      setTimeout(()=>r.remove(),600);
+    }
+
+    function flashBtn(id,label,origLabel) {
+      const btn=document.getElementById(id);
+      btn.textContent=label;
+      btn.classList.add('btn-success');
+      setTimeout(()=>{ btn.textContent=origLabel; btn.classList.remove('btn-success'); },1600);
+    }
+    function copyOut(e) {
+      const text=document.getElementById('out').textContent;
+      if (text==='—') return;
+      ripple(document.getElementById('copy-btn'),e);
+      navigator.clipboard.writeText(text).then(()=>flashBtn('copy-btn','✓ Copied!','Copy output'));
+    }
+    function copyDec(e) {
+      const text=document.getElementById('dec-out').textContent;
+      if (text==='—') return;
+      ripple(document.getElementById('copy-dec-btn'),e);
+      navigator.clipboard.writeText(text).then(()=>flashBtn('copy-dec-btn','✓ Copied!','Copy result'));
+    }
+    function clearEncode() { document.getElementById('msg').value=''; update(); }
+    function clearDecode() { document.getElementById('dec-in').value=''; updateDec(); }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach((b,i)=>{
+        b.classList.toggle('active',(i===0&&tab==='encode')||(i===1&&tab==='decode'));
+      });
+      document.getElementById('panel-encode').classList.toggle('active',tab==='encode');
+      document.getElementById('panel-decode').classList.toggle('active',tab==='decode');
+    }
+
+    document.getElementById('msg').addEventListener('input',update);
+    document.getElementById('shift').addEventListener('input',update);
+    document.getElementById('dec-in').addEventListener('input',updateDec);
+    document.getElementById('dec-shift').addEventListener('input',updateDec);
+
+    // Slider fill
+    function updateTrack(r) {
+      const pct=((r.value-r.min)/(r.max-r.min))*100;
+      r.style.background=`linear-gradient(to right,#6eb4ff ${pct}%,rgba(255,255,255,0.08) ${pct}%)`;
+    }
+    document.querySelectorAll('input[type=range]').forEach(r=>{
+      updateTrack(r);
+      r.addEventListener('input',()=>updateTrack(r));
+    });
+  </script>
+</body>
+</html>
